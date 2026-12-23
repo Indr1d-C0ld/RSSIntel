@@ -1,5 +1,22 @@
 # Changelog
 
+## 2026-12-23 — App Android 1.0.0
+
+- **`app-android/`**: app nativa (Kotlin, Jetpack Compose, Android 9+). Bollettino,
+  ricerca, novità, articoli, preferiti, annotazioni, catture, numeri e fonti;
+  notifiche delle allerte, widget, lettura fuori rete e ad alta voce, due pannelli
+  sugli schermi larghi, i sei temi del portale.
+- **`webapp/api.php`**: API JSON per l'app, con le regole e i ruoli delle pagine. Un
+  gettone per dispositivo (nel database solo l'impronta SHA-256), 90 giorni
+  dall'ultimo uso, nessuna sessione PHP, controllo periodico fuori dal log accessi.
+- `webapp/lib.php`: gettoni (`app_tokens`, creata da sola al primo accesso); la
+  scelta delle parole chiave e la lettura dei testi passano qui da `item.php`.
+- `webapp/profile.php`: «App Android», con i telefoni collegati e la revoca. Cambiare
+  o reimpostare la password (anche da `users.php`) scollega le app.
+- `config.sample.php`: `apk_dir`, facoltativa, per gli aggiornamenti dell'app.
+- `app-android/strumenti/prova_api.py`: 111 prove dell'API su una copia
+  dell'installazione, confrontata con le pagine del portale.
+
 ## 2026-10-21 — Versione leggera: meno carico, meno scritture, niente traduzione
 
 - **Traduzione tolta.** Via `webapp/translate.php`, la sezione «Traduci

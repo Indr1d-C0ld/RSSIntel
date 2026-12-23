@@ -6,11 +6,15 @@ Sopra l'archivio: un **bollettino** quotidiano ordinato per tipo di fonte,
 **allerte** sulle ricerche salvate, **classificazione delle fonti** con il
 codice dell'Ammiragliato, annotazioni e tag, favoriti con note, **catture
 visive** a pagina intera della pagina originale. Multi-utente con ruoli.
+Sul telefono, un'**[app Android nativa](app-android/README.md)** e un bot Telegram.
 Pensato per macchine piccole: raccolta a intervalli lunghi e a bassa priorità,
 poche scritture su disco (vedi «Carico e scritture»).
 
 Stack: **PHP 8.1+** e **SQLite** per la webapp, **Python 3.11+** per fetcher e
-worker. Nessun framework, nessun database server, nessuna build.
+worker. Nessun framework, nessun database server, nessuna build (l'app Android, in
+Kotlin, è facoltativa e si compila a parte).
+
+![L'app Android: bollettino, articolo, ricerca e novità](app-android/schermate/telefono.webp)
 
 ## Componenti
 
@@ -22,11 +26,13 @@ worker. Nessun framework, nessun database server, nessuna build.
 | `webapp/feeds.php` | gestione feed, classificazione e grado di affidabilità, import/export |
 | `webapp/favorites.php`, `notes.php`, `capture.php` | favoriti con note, annotazioni, catture visive |
 | `webapp/stats.php`, `accessi.php`, `users.php`, `theme.php` | statistiche, log accessi, utenti e ruoli, tema grafico |
+| `webapp/api.php` | API JSON dell'app Android |
 | `fetcher/rssintel_fetch.py` | scarica i feed abilitati, estrae il testo con `trafilatura`, popola DB e indice FTS5 |
 | `fetcher/rssintel_watch.py` | allerte: riesegue le ricerche salvate sui nuovi articoli dopo ogni raccolta |
 | `fetcher/rssintel_capture.py`, `cdp.py`, `shot.py` | catture visive via Chromium headless |
 | `fetcher/rssintel_rebuild_fts.py` | ricostruzione integrale dell'indice FTS dai testi estratti |
 | `bot/rssintel_bot.py`, `rssintel_core.py` | bot Telegram (in costruzione a lotti, vedi sotto) |
+| `app-android/` | app Android nativa (Kotlin, Jetpack Compose), con il collaudo dell'API |
 | `schema.sql` | schema completo del database SQLite |
 | `deploy/` | `.htaccess`, header di sicurezza, unit `systemd`, migrazioni |
 | `config.sample.php` | modello di configurazione |
@@ -42,6 +48,7 @@ worker. Nessun framework, nessun database server, nessuna build.
 - `favorites` — favoriti per utente, con nota personale
 - `captures` — catture visive (i file stanno fuori dalla webroot)
 - `access_log` / `login_attempts` / `ip_geo_cache` — log accessi e tentativi di login
+- `app_tokens` — telefoni collegati con l'app Android (solo l'impronta del gettone)
 - `site_settings` — impostazioni globali (tema)
 - `tg_links` / `tg_link_codes` / `tg_watch_prefs` — account Telegram collegati, codici di collegamento, preferenze delle sentinelle (le crea il bot)
 
@@ -143,6 +150,27 @@ da un admin.
   l'autenticazione.
 
 Requisiti: `chromium` e Pillow nel Python che esegue il worker.
+
+## App Android
+
+[`app-android/`](app-android/README.md) contiene un'app nativa per il proprio
+portale: bollettino, ricerca, allerte con notifiche e widget, lettura anche fuori
+rete e ad alta voce, preferiti, annotazioni e catture, nei sei temi del sito.
+
+![Allerta, notifiche e widget](app-android/schermate/allerte.webp)
+
+Parla con `webapp/api.php`, che applica le stesse regole, gli stessi limiti e gli
+stessi ruoli delle pagine:
+
+- si entra con l'utente del portale; ogni telefono riceve un **gettone** proprio,
+  di cui il database conserva solo l'impronta, revocabile da «Profilo»;
+- il gettone vale 90 giorni dall'ultimo uso; cambiare la password scollega le app;
+- nessuna sessione PHP e nessuna scrittura per il controllo periodico;
+- le risposte sono JSON, `{"ok": true, …}` oppure `{"ok": false, "code", "error"}`.
+
+Sul server basta aggiornare la cartella `webapp/`: la tabella `app_tokens` si crea da
+sola al primo accesso. Installazione, compilazione e collaudo sono nel
+[README dell'app](app-android/README.md).
 
 ## Bot Telegram
 
@@ -249,6 +277,7 @@ può leggere anche file di altri siti: elencali in un'estensione della unit
 | `access_log_retention_days` | giorni di conservazione del log accessi (0 = per sempre) |
 | `ipgeo` | risolve il paese degli IP del log accessi via ip-api.com |
 | `captures_dir`, `text_dir` | cartelle delle catture e dei testi, se non accanto al DB |
+| `apk_dir` | facoltativa: cartella da cui l'app Android scarica i propri aggiornamenti |
 | `admins` | legacy, non più necessario con la tabella `users` |
 
 ## Carico e scritture
@@ -266,7 +295,8 @@ RSSIntel gira bene anche su una macchina piccola con un solo SSD:
   salva (`SAVE_RAW_HTML = False`).
 - **Catture** solo su richiesta, in JPEG; nessun timer.
 - **Log accessi**: niente righe per le miniature e i controlli automatici
-  delle catture; conservazione impostabile (`access_log_retention_days`).
+  delle catture, né per il controllo periodico dell'app Android; conservazione
+  impostabile (`access_log_retention_days`).
 
 La traduzione automatica (proxy verso un motore locale tipo NLLB) è stata
 tolta: un modello in locale pesa troppo per questo tipo di macchina.

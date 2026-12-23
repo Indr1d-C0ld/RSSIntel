@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Un foglio di fascicolo con l'angolo piegato e il segnale dei feed come timbro rosso. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#33000000" android:pathData="M34,28h30l13,13v42h-43z" />
+    <path android:fillColor="#FEFAF2" android:pathData="M32,26h30l13,13v42h-43z" />
+    <path android:fillColor="#C9BBAA" android:pathData="M62,26l13,13h-13z" />
+    <path android:fillColor="#2C2418" android:pathData="M37,32h18v2.4h-18z M37,38h20v1.6h-20z M37,42.4h14v1.6h-14z" />
+    <group android:pivotX="53.5" android:pivotY="62" android:rotation="-8">
+        <path android:fillColor="#00000000" android:strokeColor="#B13B2D" android:strokeWidth="2"
+            android:pathData="M38,49h31v26h-31z" />
+        <path android:fillColor="#B13B2D" android:pathData="M45.6,67.4m-2.9,0a2.9,2.9 0 1,1 5.8,0a2.9,2.9 0 1,1 -5.8,0" />
+        <path android:fillColor="#00000000" android:strokeColor="#B13B2D" android:strokeWidth="3"
+            android:pathData="M43.4,59.4a10.4,10.4 0 0 1 10.4,10.4 M43.4,53.4a16.4,16.4 0 0 1 16.4,16.4" />
+    </group>
+</vector>

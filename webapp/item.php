@@ -4,62 +4,6 @@ require __DIR__ . '/lib.php';
 require __DIR__ . '/nav.php';
 require_login();
 
-function stopwords(): array {
-  static $sw = null;
-  if ($sw === null) {
-    $f = __DIR__ . '/stopwords.php';
-    $list = is_file($f) ? require $f : [];
-    // normalizza a minuscolo per confronto coerente con extract_keywords()
-    $sw = array_fill_keys(array_map(
-      static fn($w) => mb_strtolower((string)$w, 'UTF-8'),
-      is_array($list) ? $list : []
-    ), true);
-  }
-  return $sw;
-}
-
-function extract_keywords(string $text, int $limit = 8): array {
-  $text = mb_strtolower($text, 'UTF-8');
-  $text = preg_replace('/[^\p{L}\s]/u', ' ', $text);
-  $text = preg_replace('/\s+/', ' ', $text);
-
-  $words = explode(' ', $text);
-  $freq = [];
-  $stop = stopwords(); // gia' come mappa [parola => true]
-
-  foreach ($words as $w) {
-    $w = trim($w);
-    if ($w === '') continue;
-    if (mb_strlen($w, 'UTF-8') < 4) continue;
-    if (isset($stop[$w])) continue;
-    $freq[$w] = ($freq[$w] ?? 0) + 1;
-  }
-
-  arsort($freq);
-
-  // Scarta gli hapax (1 sola occorrenza): la frequenza e' significativa solo
-  // se la parola ricorre. Se cosi' restano meno di $limit candidati (testi
-  // brevi), ripiega sull'elenco completo per non svuotare la sezione.
-  $strong = array_filter($freq, static fn($c) => $c >= 2);
-  $pool = count($strong) >= $limit ? $strong : $freq;
-
-  return array_slice(array_keys($pool), 0, $limit);
-}
-
-function read_text_maybe_gz(string $path): string {
-  if ($path === '' || !is_file($path)) return '';
-
-  if (str_ends_with($path, '.gz')) {
-    $raw = @file_get_contents($path);
-    if ($raw === false) return '';
-    $dec = @gzdecode($raw);
-    return ($dec === false) ? '' : (string)$dec;
-  }
-
-  $raw = @file_get_contents($path);
-  return ($raw === false) ? '' : (string)$raw;
-}
-
 $id_raw = trim((string)($_GET['id'] ?? ''));
 if ($id_raw === '' || !ctype_digit($id_raw)) die("id mancante/non valido");
 $item_id = (int)$id_raw;

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="cerca" android:icon="@drawable/ic_scorciatoia_cerca"
+        android:shortcutShortLabel="@string/scorciatoia_cerca">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="io.github.indr1dc0ld.rssintel"
+            android:targetClass="io.github.indr1dc0ld.rssintel.MainActivity">
+            <extra android:name="vai" android:value="cerca" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="novita" android:icon="@drawable/ic_scorciatoia_novita"
+        android:shortcutShortLabel="@string/scorciatoia_novita">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="io.github.indr1dc0ld.rssintel"
+            android:targetClass="io.github.indr1dc0ld.rssintel.MainActivity">
+            <extra android:name="vai" android:value="novita" />
+        </intent>
+    </shortcut>
+</shortcuts>

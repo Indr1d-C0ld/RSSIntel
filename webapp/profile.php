@@ -40,6 +40,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST'
   exit;
 }
 
+if ($_SERVER['REQUEST_METHOD'] === 'POST'
+    && (string)($_POST['action'] ?? '') === 'app_unlink') {
+  if (!csrf_check()) { http_response_code(403); die('CSRF non valido'); }
+  try {
+    $n = app_tokens_revoke(db_rw(), (int)$me['id'], (int)($_POST['token_id'] ?? 0));
+    $_SESSION['flash'] = $n > 0
+      ? ['ok', "Dispositivo scollegato: per rientrare l'app chiedera' di nuovo la password."]
+      : ['err', "Dispositivo non trovato o gia' scollegato."];
+  } catch (Throwable $e) {
+    $_SESSION['flash'] = ['err', $e->getMessage()];
+  }
+  header('Location: profile.php');
+  exit;
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if (!csrf_check()) { http_response_code(403); die('CSRF non valido'); }
 
@@ -65,7 +80,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $st->bindValue(':h', password_hash($new, PASSWORD_DEFAULT), SQLITE3_TEXT);
     $st->bindValue(':id', (int)$me['id'], SQLITE3_INTEGER);
     $st->execute();
-    $_SESSION['flash'] = ['ok', 'Password aggiornata.'];
+    // Una password cambiata scollega le app: chi aveva la vecchia non resta dentro.
+    $n = app_tokens_revoke($dbw, (int)$me['id']);
+    $_SESSION['flash'] = ['ok', 'Password aggiornata.'
+      . ($n > 0 ? ' App scollegate: ' . $n . '.' : '')];
   } catch (Throwable $e) {
     $_SESSION['flash'] = ['err', $e->getMessage()];
   }
@@ -74,8 +92,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $tg_links = null;   // null = bot mai avviato (tabella assente)
+$devices = [];      // app Android collegate
 try {
   $db = db_ro();
+  $devices = app_tokens_of($db, (int)$me['id']);
   if (tg_links_exist($db)) {
     $tg_links = [];
     $st = $db->prepare("
@@ -144,6 +164,32 @@ try {
         ricollegarlo serve un codice nuovo.
       </div>
     <?php endif; ?>
+  </div>
+  <?php endif; ?>
+
+  <?php if ($devices): ?>
+  <div class="card">
+    <b>App Android</b>
+    <?php foreach ($devices as $d): ?>
+      <div class="row" style="justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-top:8px">
+        <div class="meta">
+          <?=h((string)$d['device'] !== '' ? (string)$d['device'] : 'dispositivo')?>
+          <?php if (!empty($d['app_version'])): ?> · app <?=h((string)$d['app_version'])?><?php endif; ?>
+          · collegato il <?=h(fmt_dt((string)$d['created_at']))?>
+          · ultimo uso <?=h(fmt_dt((string)$d['last_seen_at'], false))?>
+        </div>
+        <form method="post">
+          <input type="hidden" name="csrf" value="<?=h(csrf_token())?>">
+          <input type="hidden" name="action" value="app_unlink">
+          <input type="hidden" name="token_id" value="<?= (int)$d['id'] ?>">
+          <button class="btn" type="submit">Scollega</button>
+        </form>
+      </div>
+    <?php endforeach; ?>
+    <div class="meta" style="margin-top:8px">
+      Un dispositivo resta collegato per 90 giorni dall'ultimo uso. Cambiando
+      la password si scollegano tutti.
+    </div>
   </div>
   <?php endif; ?>
 

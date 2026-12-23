@@ -50,4 +50,9 @@ return [
     // vengono risolti a paese via ip-api.com (gratuito, senza API key), con
     // cache di 30 giorni in ip_geo_cache. Chiamata fatta dal server.
     'ipgeo' => false,
+
+    // Cartella da cui l'app Android scarica i propri aggiornamenti: ci si mette
+    // RSSIntel-Android-<versione>.apk, leggibile dal server web. Se omessa, l'app
+    // non propone aggiornamenti.
+    // 'apk_dir' => '/percorso/degli/apk',
 ];

@@ -105,7 +105,9 @@ function fmt_day(string $s): string {
 
 /* =====================  Sessione + CSRF  ===================== */
 
-if (session_status() === PHP_SESSION_NONE) {
+// L'API dell'app (api.php) definisce RSSINTEL_API: niente sessione PHP, che e' un
+// file riscritto a ogni richiesta. L'utente arriva dal gettone (app_token_auth()).
+if (!defined('RSSINTEL_API') && session_status() === PHP_SESSION_NONE) {
   // Il sito e' servito via HTTPS (certificato Let's Encrypt) e il vhost :80
   // redirige con 301: senza il flag `secure` il PHPSESSID viaggerebbe comunque
   // in chiaro nella prima richiesta HTTP, prima che il redirect scatti.
@@ -121,7 +123,7 @@ if (session_status() === PHP_SESSION_NONE) {
   ]);
   session_start();
 }
-if (empty($_SESSION['csrf'])) {
+if (!defined('RSSINTEL_API') && empty($_SESSION['csrf'])) {
   $_SESSION['csrf'] = bin2hex(random_bytes(16));
 }
 
@@ -346,6 +348,9 @@ function log_access(): void {
   // ogni 8 secondi): erano scritture nel DB senza valore per il log.
   $script = basename((string)($_SERVER['SCRIPT_NAME'] ?? ''));
   if ($script === 'capture.php' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'GET') return;
+  // Lo stesso per quelle dell'app: controllo periodico, immagini, scaricamento
+  // degli articoli per la lettura fuori rete (api.php lo dichiara).
+  if (defined('RSSINTEL_NO_LOG')) return;
 
   register_shutdown_function(function () {
     try {
@@ -724,6 +729,171 @@ function capture_badge(array $c): string {
     'error'   => 'errore',
     default   => (string)$c['status'],
   };
+}
+
+/* =====================  Testi estratti  ===================== */
+
+function stopwords(): array {
+  static $sw = null;
+  if ($sw === null) {
+    $f = __DIR__ . '/stopwords.php';
+    $list = is_file($f) ? require $f : [];
+    // normalizza a minuscolo per confronto coerente con extract_keywords()
+    $sw = array_fill_keys(array_map(
+      static fn($w) => mb_strtolower((string)$w, 'UTF-8'),
+      is_array($list) ? $list : []
+    ), true);
+  }
+  return $sw;
+}
+
+function extract_keywords(string $text, int $limit = 8): array {
+  $text = mb_strtolower($text, 'UTF-8');
+  $text = preg_replace('/[^\p{L}\s]/u', ' ', $text);
+  $text = preg_replace('/\s+/', ' ', $text);
+
+  $words = explode(' ', $text);
+  $freq = [];
+  $stop = stopwords(); // gia' come mappa [parola => true]
+
+  foreach ($words as $w) {
+    $w = trim($w);
+    if ($w === '') continue;
+    if (mb_strlen($w, 'UTF-8') < 4) continue;
+    if (isset($stop[$w])) continue;
+    $freq[$w] = ($freq[$w] ?? 0) + 1;
+  }
+
+  arsort($freq);
+
+  // Scarta gli hapax (1 sola occorrenza): la frequenza e' significativa solo
+  // se la parola ricorre. Se cosi' restano meno di $limit candidati (testi
+  // brevi), ripiega sull'elenco completo per non svuotare la sezione.
+  $strong = array_filter($freq, static fn($c) => $c >= 2);
+  $pool = count($strong) >= $limit ? $strong : $freq;
+
+  return array_slice(array_keys($pool), 0, $limit);
+}
+
+function read_text_maybe_gz(string $path): string {
+  if ($path === '' || !is_file($path)) return '';
+
+  if (str_ends_with($path, '.gz')) {
+    $raw = @file_get_contents($path);
+    if ($raw === false) return '';
+    $dec = @gzdecode($raw);
+    return ($dec === false) ? '' : (string)$dec;
+  }
+
+  $raw = @file_get_contents($path);
+  return ($raw === false) ? '' : (string)$raw;
+}
+
+/* =====================  App Android: gettoni dei dispositivi  ===================== */
+
+/**
+ * Un gettone per dispositivo, come i collegamenti Telegram: casuale (256 bit),
+ * nel DB solo la sua impronta sha256, revocabile dal Profilo o dall'app.
+ * Vale 90 giorni dall'ultimo uso. L'ultimo uso si scrive al massimo una volta al
+ * giorno: per il resto le richieste dell'app sono sole letture.
+ */
+const APP_TOKEN_DAYS = 90;
+
+function app_tokens_schema(): string {
+  return "
+    CREATE TABLE IF NOT EXISTS app_tokens (
+      id           INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      token_hash   TEXT    NOT NULL UNIQUE,
+      device       TEXT    NOT NULL DEFAULT '',
+      app_version  TEXT,
+      created_at   TEXT    NOT NULL DEFAULT (datetime('now')),
+      last_seen_at TEXT    NOT NULL DEFAULT (datetime('now')),
+      expires_at   TEXT    NOT NULL,
+      revoked_at   TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_app_tokens_user ON app_tokens(user_id);
+  ";
+}
+
+function app_tokens_ensure(SQLite3 $dbw): void {
+  $dbw->exec(app_tokens_schema());
+}
+
+function app_tokens_exist(SQLite3 $db): bool {
+  return (bool)$db->querySingle("SELECT 1 FROM sqlite_master WHERE type='table' AND name='app_tokens'");
+}
+
+/** Crea il gettone di un dispositivo e lo restituisce in chiaro, per l'unica volta. */
+function app_token_create(SQLite3 $dbw, int $user_id, string $device, string $version): string {
+  app_tokens_ensure($dbw);
+  // Le righe morte da un mese non servono piu' a nessuno.
+  $dbw->exec("DELETE FROM app_tokens WHERE COALESCE(revoked_at, expires_at) < datetime('now', '-30 days')");
+  $token = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
+  $st = $dbw->prepare("
+    INSERT INTO app_tokens(user_id, token_hash, device, app_version, expires_at)
+    VALUES(:u, :h, :d, :v, datetime('now', '+" . APP_TOKEN_DAYS . " days'))
+  ");
+  $st->bindValue(':u', $user_id, SQLITE3_INTEGER);
+  $st->bindValue(':h', hash('sha256', $token), SQLITE3_TEXT);
+  $st->bindValue(':d', mb_substr($device, 0, 80), SQLITE3_TEXT);
+  $st->bindValue(':v', mb_substr($version, 0, 20), SQLITE3_TEXT);
+  $st->execute();
+  return $token;
+}
+
+/**
+ * Riga del gettone (id, user_id, last_seen_at) se e' valido, altrimenti null.
+ * L'utente disattivato lo ferma auth_user(), che rilegge `users` a ogni richiesta.
+ */
+function app_token_auth(SQLite3 $db, string $token): ?array {
+  if (!preg_match('~^[A-Za-z0-9_-]{43}$~', $token) || !app_tokens_exist($db)) return null;
+  $st = $db->prepare("
+    SELECT id, user_id, last_seen_at, last_seen_at < datetime('now', '-1 day') AS stale
+    FROM app_tokens
+    WHERE token_hash = :h AND revoked_at IS NULL AND expires_at > datetime('now')
+  ");
+  $st->bindValue(':h', hash('sha256', $token), SQLITE3_TEXT);
+  return $st->execute()->fetchArray(SQLITE3_ASSOC) ?: null;
+}
+
+/** Ultimo uso e nuova scadenza: da chiamare solo quando app_token_auth() dice `stale`. */
+function app_token_touch(SQLite3 $dbw, int $id, string $version): void {
+  $st = $dbw->prepare("
+    UPDATE app_tokens SET last_seen_at = datetime('now'), app_version = :v,
+           expires_at = datetime('now', '+" . APP_TOKEN_DAYS . " days')
+    WHERE id = :i
+  ");
+  $st->bindValue(':v', mb_substr($version, 0, 20), SQLITE3_TEXT);
+  $st->bindValue(':i', $id, SQLITE3_INTEGER);
+  $st->execute();
+}
+
+/** Dispositivi attivi di un utente, dal piu' recente. */
+function app_tokens_of(SQLite3 $db, int $user_id): array {
+  if (!app_tokens_exist($db)) return [];
+  $st = $db->prepare("
+    SELECT id, device, app_version, created_at, last_seen_at, expires_at FROM app_tokens
+    WHERE user_id = :u AND revoked_at IS NULL AND expires_at > datetime('now')
+    ORDER BY last_seen_at DESC, id DESC
+  ");
+  $st->bindValue(':u', $user_id, SQLITE3_INTEGER);
+  $r = $st->execute();
+  $out = [];
+  while ($x = $r->fetchArray(SQLITE3_ASSOC)) $out[] = $x;
+  return $out;
+}
+
+/** Revoca un dispositivo dell'utente, o tutti ($id = null). Ritorna quanti ne ha revocati. */
+function app_tokens_revoke(SQLite3 $dbw, int $user_id, ?int $id = null): int {
+  if (!app_tokens_exist($dbw)) return 0;
+  $st = $dbw->prepare("
+    UPDATE app_tokens SET revoked_at = datetime('now')
+    WHERE user_id = :u AND revoked_at IS NULL" . ($id !== null ? " AND id = :i" : ""));
+  $st->bindValue(':u', $user_id, SQLITE3_INTEGER);
+  if ($id !== null) $st->bindValue(':i', $id, SQLITE3_INTEGER);
+  $st->execute();
+  return $dbw->changes();
 }
 
 /* =====================  Tema grafico (scelto dall'admin per tutti)  ===================== */

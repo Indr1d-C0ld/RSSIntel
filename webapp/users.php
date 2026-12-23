@@ -94,6 +94,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       $st->bindValue(':h', password_hash($password, PASSWORD_DEFAULT), SQLITE3_TEXT);
       $st->bindValue(':id', $id, SQLITE3_INTEGER);
       $st->execute();
+      app_tokens_revoke($dbw, $id);   // le app collegate con la vecchia password escono
       $_SESSION['flash'] = ['ok', 'Password reimpostata.'];
     }
 

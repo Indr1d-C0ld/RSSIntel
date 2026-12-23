@@ -257,3 +257,19 @@ CREATE TABLE IF NOT EXISTS tg_watch_prefs (
   reminded_at  TEXT,
   updated_at   TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+-- App Android (webapp/api.php): un gettone per dispositivo, di cui si conserva
+-- solo l'impronta sha256. Vale 90 giorni dall'ultimo uso; si revoca dal Profilo,
+-- dall'app o cambiando la password. La crea anche la webapp al primo accesso.
+CREATE TABLE IF NOT EXISTS app_tokens (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token_hash   TEXT    NOT NULL UNIQUE,
+  device       TEXT    NOT NULL DEFAULT '',
+  app_version  TEXT,
+  created_at   TEXT    NOT NULL DEFAULT (datetime('now')),
+  last_seen_at TEXT    NOT NULL DEFAULT (datetime('now')),
+  expires_at   TEXT    NOT NULL,
+  revoked_at   TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_app_tokens_user ON app_tokens(user_id);

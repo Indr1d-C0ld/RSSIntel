@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">RSSIntel</string>
+    <string name="cerca_in">Cerca in RSSIntel</string>
+    <string name="scorciatoia_cerca">Cerca</string>
+    <string name="scorciatoia_novita">Novità</string>
+    <string name="widget_descrizione">Segnalazioni nuove e ultimi articoli delle fonti mirate</string>
+    <string name="anteprima_nuove">3 nuove</string>
+    <string name="anteprima_quando">raccolta 14:40</string>
+    <string name="anteprima_1">● Il titolo di una segnalazione nuova</string>
+    <string name="anteprima_2">● Un\'altra, da un\'allerta diversa</string>
+    <string name="anteprima_3">L\'ultimo articolo delle fonti mirate</string>
+</resources>
