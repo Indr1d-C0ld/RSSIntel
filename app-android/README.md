@@ -59,6 +59,24 @@ proprio del telefono, anche diverso quando Android è in modalità scura.
 
 ![Samizdat, Archivio di Stato, Redacted, Telex, Neutro](schermate/temi.webp)
 
+## Installare
+
+1. Dal telefono, scaricare `RSSIntel-Android-<versione>.apk` dalla
+   [pagina delle release](https://github.com/Indr1d-C0ld/RSSIntel/releases/latest).
+2. Aprirlo e consentire l'installazione da quella fonte, se Android lo chiede.
+3. Al primo avvio scrivere l'indirizzo del proprio portale
+   (`https://esempio.org/rssintel`), poi utente e password.
+
+L'APK pubblicato non contiene l'indirizzo di nessun server. Per controllarlo prima di
+installarlo, `sha256sum` va confrontato con l'impronta scritta nella release, e
+`apksigner verify --print-certs` deve dare questo certificato (SHA-256):
+
+```
+88fa3407933df22a333e3740f4490cab66a6531c0d5a340b9ef55678c1c320c4
+```
+
+Chi preferisce può [compilarla da sé](#compilare), con una chiave propria.
+
 ## Che cosa serve sul server
 
 `webapp/api.php`, insieme a `lib.php`, `profile.php`, `users.php` e `item.php` della
@@ -69,7 +87,8 @@ accesso dall'app; non c'è altro da configurare.
   sviluppo vista dall'emulatore, `10.0.2.2`).
 - **Aggiornamenti** (facoltativo): se in `config.php` si imposta `apk_dir`, l'app
   trova lì `RSSIntel-Android-<versione>.apk`, lo segnala in Altro e lo scarica.
-  Lo installa Android, che accetta solo la stessa chiave di firma.
+  Lo installa Android, che accetta solo la stessa chiave di firma: per l'app presa
+  dalle release, nella cartella va messo l'APK delle release successive.
 
 ## Accesso e sicurezza
 
@@ -99,6 +118,8 @@ echo 'RSSINTEL_SERVER=https://esempio.org/rssintel' >> ~/.config/rssintel-androi
 
 `RSSINTEL_SERVER` è facoltativo: è l'indirizzo proposto al primo avvio. Chiave,
 password e indirizzo stanno fuori dal repository, in `~/.config/rssintel-android/`.
+`./compila.sh --pubblica` ignora quell'indirizzo, controlla che non sia rimasto
+nell'APK e lo mette in `dist/pubblica/`: è quello delle release.
 **Fare una copia della chiave**: senza, gli aggiornamenti non si installano sopra
 l'app già presente.
 

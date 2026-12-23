@@ -1,6 +1,7 @@
 #!/bin/bash
 # Build di rilascio dell'app RSSIntel: ridotta con R8, allineata e firmata.
-#   ./compila.sh        ->  dist/RSSIntel-Android-<versione>.apk
+#   ./compila.sh             ->  dist/RSSIntel-Android-<versione>.apk
+#   ./compila.sh --pubblica  ->  dist/pubblica/RSSIntel-Android-<versione>.apk, senza l'indirizzo del server
 #
 # Chiave di firma e indirizzo del server stanno FUORI dal repository, in ~/.config/rssintel-android/
 # (o nella cartella indicata da RSSINTEL_ANDROID_CONF), leggibili solo dal proprietario:
@@ -29,12 +30,21 @@ fi
 set -a; . "$CONF/ambiente"; set +a
 VER=$(grep -o 'versionName = "[^"]*"' app/build.gradle.kts | cut -d'"' -f2)
 BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-APK=dist/RSSIntel-Android-$VER.apk
+DEST=dist; PRIVATO=
+if [ "${1:-}" = --pubblica ]; then   # da distribuire: l'indirizzo lo scrive chi la installa
+  DEST=dist/pubblica; PRIVATO=${RSSINTEL_SERVER:-}; export RSSINTEL_SERVER=
+fi
+APK=$DEST/RSSIntel-Android-$VER.apk
 # senza daemon: niente da fermare dopo, e niente «--stop» che fermerebbe anche le build di altri progetti
 ./gradlew --no-daemon -q testDebugUnitTest assembleRelease
-mkdir -p dist
-"$BT/zipalign" -f -P 16 4 app/build/outputs/apk/release/app-release-unsigned.apk dist/allineato.apk
-"$BT/apksigner" sign --ks "$CONF/rssintel.keystore" --ks-key-alias rssintel --ks-pass env:RSSINTEL_KS_PASS --out "$APK" dist/allineato.apk
-rm -f dist/allineato.apk "$APK.idsig"
+mkdir -p "$DEST"
+"$BT/zipalign" -f -P 16 4 app/build/outputs/apk/release/app-release-unsigned.apk "$DEST/allineato.apk"
+"$BT/apksigner" sign --ks "$CONF/rssintel.keystore" --ks-key-alias rssintel --ks-pass env:RSSINTEL_KS_PASS --out "$APK" "$DEST/allineato.apk"
+rm -f "$DEST/allineato.apk" "$APK.idsig"
 "$BT/apksigner" verify "$APK" && echo "firmato: $APK"
+if [ -n "$PRIVATO" ]; then   # rete di sicurezza: l'host del server non deve comparire in nessun file dell'APK
+  HOST=${PRIVATO#*://}; HOST=${HOST%%[/:]*}
+  if unzip -p "$APK" | grep -acF -- "$HOST" >/dev/null; then rm -f "$APK"; echo "l'APK contiene ancora l'indirizzo del server: tolto"; exit 1; fi
+  echo "indirizzo del server assente"
+fi
 sha256sum "$APK"

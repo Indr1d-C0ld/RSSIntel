@@ -169,7 +169,9 @@ stessi ruoli delle pagine:
 - le risposte sono JSON, `{"ok": true, …}` oppure `{"ok": false, "code", "error"}`.
 
 Sul server basta aggiornare la cartella `webapp/`: la tabella `app_tokens` si crea da
-sola al primo accesso. Installazione, compilazione e collaudo sono nel
+sola al primo accesso. L'APK firmato è nella
+[pagina delle release](https://github.com/Indr1d-C0ld/RSSIntel/releases/latest): al primo
+avvio chiede l'indirizzo del portale. Installazione, compilazione e collaudo sono nel
 [README dell'app](app-android/README.md).
 
 ## Bot Telegram

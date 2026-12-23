@@ -6,6 +6,8 @@
   ricerca, novità, articoli, preferiti, annotazioni, catture, numeri e fonti;
   notifiche delle allerte, widget, lettura fuori rete e ad alta voce, due pannelli
   sugli schermi larghi, i sei temi del portale.
+- **Release con l'APK firmato**, senza l'indirizzo di nessun server: lo si scrive al
+  primo avvio. Lo produce `./compila.sh --pubblica`.
 - **`webapp/api.php`**: API JSON per l'app, con le regole e i ruoli delle pagine. Un
   gettone per dispositivo (nel database solo l'impronta SHA-256), 90 giorni
   dall'ultimo uso, nessuna sessione PHP, controllo periodico fuori dal log accessi.
